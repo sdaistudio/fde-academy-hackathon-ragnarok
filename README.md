@@ -7,6 +7,7 @@ A claims assistant for LaneSure's customers, claims executives and claims manage
 | | |
 |---|---|
 | Live assistant | https://ragnarok-claims-desk.vercel.app/ask (the endpoint), https://ragnarok-claims-desk.vercel.app/ (chat), https://ragnarok-claims-desk.vercel.app/docs. Hosted on Vercel: typed questions only there; photo and voice uploads need the container (`docker build`), which carries Tesseract and Whisper |
+| Blueprint and demo | https://ragnarok-claims-desk-blueprint.vercel.app (one page, eight tabs: a replay of recorded answers, the design, the database and document analysis, the retrieval strategy, workflows per role, the business case, and a 3-minute explainer video of the design) |
 | Video walkthrough | [TO ADD: link, 8 to 10 minutes] |
 | Team | Surinder Dhanjal (solo) · [@sdaistudio](https://github.com/sdaistudio) |
 
