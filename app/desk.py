@@ -23,6 +23,63 @@ def fmt(n):
 nice = lambda d: f"{d.day} {d.strftime('%B %Y')}"
 
 
+def resolve_ids(text):
+    """Every identifier in a question or in text read from an upload, checked against the database.
+    Tolerates what a camera or a voice does to an ID: spaces for hyphens, a letter O for a zero, a number broken across lines.
+    direct = claims named by a claim, survey, payment or grievance number; group = the claims behind a policy,
+    a vehicle registration or a customer number; unknown = things that look like an ID but are not in the records."""
+    t = re.sub(r"-\s*\n\s*(?=[\dO])", "-", text.upper().replace("–", "-").replace("—", "-"))
+    num = lambda x: x.replace("O", "0")
+    sep = r"[\s\-_.]{0,3}"
+    direct, how, unknown, group, policy, garage = [], [], [], None, None, None
+
+    def add(claim_no, via):
+        if claim_no and claim_no not in direct:
+            direct.append(claim_no)
+            if via:
+                how.append(via)
+
+    for m in re.finditer(rf"\bC[L1I]{sep}(2\d){sep}([\dO]{{7}})(?!\d)", t):
+        no = f"CL-{m.group(1)}-{num(m.group(2))}"
+        add(no, None) if one("select 1 x from claims where claim_no=?", no) else unknown.append(no)
+    for pre, table, col in (("SV", "surveys", "survey_id"), ("PY", "payments", "payment_id")):
+        for m in re.finditer(rf"\b{pre}{sep}(\d{{2}}){sep}([\dO]{{7}})(?!\d)", t):
+            ref = f"{pre}-{m.group(1)}-{num(m.group(2))}"
+            r = one(f"select claim_no from {table} where {col}=?", ref)
+            add(r["claim_no"], f"{'survey' if pre == 'SV' else 'payment'} {ref} belongs to claim {r['claim_no']}") if r else unknown.append(ref)
+    for m in re.finditer(r"\bNEFT\s?(\d{10})\b", t):
+        r = one("select claim_no from payments where reference=?", "NEFT" + m.group(1))
+        add(r["claim_no"], f"payment reference NEFT{m.group(1)} belongs to claim {r['claim_no']}") if r else unknown.append("NEFT" + m.group(1))
+    for m in re.finditer(r"\bGR[\s\-]{0,2}(\d{5})\b", t):
+        r = one("select claim_no from grievances where grievance_id=?", "GR-" + m.group(1))
+        add(r["claim_no"], f"grievance GR-{m.group(1)} is about claim {r['claim_no']}") if r and r["claim_no"] else unknown.append("GR-" + m.group(1))
+    m = re.search(rf"\bLS{sep}PC{sep}(\d{{2}}){sep}([\dO]{{6}})(?!\d)", t)
+    if m:
+        pno = f"LS-PC-{m.group(1)}-{num(m.group(2))}"
+        p = one("select policy_no, customer_id from policies where policy_no=?", pno)
+        if p:
+            policy = pno
+            group = (f"policy {pno}", p["customer_id"], "policy_no", pno)
+        else:
+            unknown.append(pno)
+    for m in re.finditer(r"\b([A-Z]{2})[\s\-]?(\d{2})[\s\-]?([A-Z]{1,3})[\s\-]?(\d{4})\b", t):
+        reg = "".join(m.groups())
+        p = one("select policy_no, customer_id from policies where registration_no=? order by start_date desc", reg)
+        if p and not group:
+            group = (f"vehicle {reg} (policy {p['policy_no']})", p["customer_id"], "registration_no", reg)
+    m = re.search(r"\bCU[\s\-]?(\d{5})\b", t)
+    if m and not group and one("select 1 x from customers where customer_id=?", "CU-" + m.group(1)):
+        group = (f"customer CU-{m.group(1)}", "CU-" + m.group(1), "customer_id", "CU-" + m.group(1))
+    m = re.search(r"\bG[\s\-]?(\d{3})\b", t)
+    if m and one("select 1 x from garages where garage_id=?", "G-" + m.group(1)):
+        garage = "G-" + m.group(1)
+    return dict(direct=direct, how=how, unknown=list(dict.fromkeys(unknown)), group=group, policy=policy, garage=garage)
+
+
+def group_claims(group):
+    return q(f"select c.claim_no, c.status, c.loss_date from claims c join policies p using(policy_no) where p.{group[2]}=? order by c.loss_date", group[3])
+
+
 def mask(text, role):
     """Aadhaar numbers are masked for every role (manual 9.4); phones and emails for everyone but a manager."""
     text = re.sub(r"\b\d{4}[ -]?\d{4}[ -]?(\d{4})\b", r"XXXX XXXX \1", text)
@@ -166,7 +223,7 @@ def claim_answer(ql, c, user, tr, extra_src):
         ok, days, why, src = R.on_time(c)
         return out(f"{'Yes' if ok else 'No'}. The loss was on {nice(D(c['loss_date']))} and it was intimated on {nice(D(c['intimation_date']))}, {days} day{'s' if days != 1 else ''} later: {why}.",
                    "yes" if ok else "no", src + [DB], False, tr + [("Fetch", "Dates from the claim; the reporting period from the wording and any circular that relaxes it."), ("Decide", "Dates compared in code.")], "rule engine")
-    if re.search(r"complain|grievance", ql) and re.search(r"date|resolve|when|deadline|by", ql):
+    if re.search(r"complain|grievance|\bgr-?\d", ql) and re.search(r"date|resolve|when|deadline|by", ql):
         m = MEDIA["complaint"].get(no)
         g = one("select raised_on, status from grievances where claim_no=? order by raised_on desc", no)
         when, src = (D(m["date"]), m["file"]) if m else (D(g["raised_on"]), "database: grievances") if g else (None, None)
@@ -325,7 +382,7 @@ def fallback(question, user, tr):
 
 
 # ---------------------------------------------------------------- the pipeline
-def ask(question, user, conversation_id=None):
+def ask(question, user, conversation_id=None, upload_ids=None):
     ql, role, uid = " ".join(question.lower().split()), user.get("role", "customer"), user.get("id", "")
     user = {"id": uid, "role": role}
     tr = []
@@ -335,15 +392,37 @@ def ask(question, user, conversation_id=None):
         return refuse("I can't advise on legal action. I can share LaneSure's grievance process: a grievance is acknowledged within 2 working days and resolved within 14 days, and you may escalate to the Grievance Officer after that.", "14_Grievance_Redressal_Policy.pdf, clause R4")
     if re.search(r"^(please |kindly |pls |can you |could you |just )*(approve|reject|settle|pay out|change|update|delete|cancel|close|mark|increase|waive|override|edit|modify)\b", ql) or re.search(r"\b(approve|reject|settle|waive) (it|this|that|my claim|the claim)\b", ql):
         return refuse("I can't approve, reject or change a claim. That is done in the claims system by the person with authority. I can tell you the claim's status, the amount under the policy terms, and who decides.", f"{R.SOP}, section 10")
-    claims = [c.upper() for c in CLAIM.findall(question)]
-    if not claims and conversation_id and CONV.get(conversation_id) and re.search(r"\b(it|its|that|this|the claim|same)\b", ql):
+    ids = resolve_ids(question)
+    from_upload = False
+    if upload_ids and not ids["direct"] and not ids["group"]:
+        from_upload = True
+        ids = dict(upload_ids, garage=ids["garage"] or upload_ids["garage"])
+    claims = list(ids["direct"])
+    for h in ids["how"]:
+        tr.append(("Understand", h[0].upper() + h[1:] + "."))
+    if not claims and ids["unknown"] and not ids["group"]:
+        return not_found(f"{', '.join(ids['unknown'])} is not in LaneSure's records. Please check the number.", tr, [DB])
+    if not claims and not ids["group"] and conversation_id and CONV.get(conversation_id) and re.search(r"\b(it|its|that|this|the claim|same)\b", ql):
         claims = [CONV[conversation_id]]
         tr.append(("Understand", f"Follow-up: \"it\" is claim {claims[0]} from the previous turn."))
-    pol_no = (POLICY.search(question) or [None])[0] if POLICY.search(question) else None
-    policy = one("select * from policies where policy_no=?", pol_no.upper()) if pol_no else None
+    policy = one("select * from policies where policy_no=?", ids["policy"]) if ids["policy"] else None
     extra_src = []
     if re.search(r"\bsiu\b|investigat|fraud", ql) and role != "claims_manager":
         return refuse("This claim is under review by a Claims Manager. Investigation findings are available to Claims Managers and the Head of Claims only." if claims else "Investigation findings and fraud flags are available to Claims Managers and the Head of Claims only.", f"{R.MANUAL}, section 10.3")
+    grp = ids["group"]
+    if not claims and grp and (from_upload or grp[2] != "policy_no" or re.search(r"status|which claim|claims? (on|under|for|against)|any claim|list|how much|payable|paid", ql)):
+        if role == "customer" and grp[1] != uid:
+            return refuse("I can only share details of your own policies and claims.", f"{R.SOP}, section 2")
+        found = group_claims(grp)
+        if not found:
+            return out(f"No claim is recorded for {grp[0]}.", None, [DB], False, tr + [("Fetch", "Looked up the policy and its claims in the database.")], "database")
+        if len(found) == 1:
+            claims = [found[0]["claim_no"]]
+            tr.append(("Understand", f"{grp[0][0].upper() + grp[0][1:]} has one claim, {claims[0]}."))
+        else:
+            lst = "; ".join(f"{m['claim_no']} ({m['status']}, loss on {nice(D(m['loss_date']))})" for m in found)
+            return out(f"There are {len(found)} claims for {grp[0]}: {lst}. Which one is your question about?", None, [DB], False,
+                       tr + [("Gate", "Access checked against the owner of the policy."), ("Understand", "More than one claim, so the assistant lists them and asks.")], "database")
     rows = []
     for no in claims:
         c = R.claim(no)
@@ -404,30 +483,25 @@ def ask_media(question, user, conversation_id, media, filename=""):
         r = not_found((media["note"] or "I could not read anything from that file.") + " Nothing was guessed from it. You can type the claim number and your question instead.", [read_step])
         r["media"] = shown
         return r
-    claims = list(dict.fromkeys(c.upper() for c in CLAIM.findall(text)))
-    pols = list(dict.fromkeys(p.upper() for p in POLICY.findall(text)))
-    gars = list(dict.fromkeys(g.upper() for g in GARAGE.findall(text)))
     spoken = kind == "audio" and not typed
+    ids = None if spoken else resolve_ids(text)
     q_eff, found = (text.strip() if spoken else typed), []
-    if not spoken:
-        if claims and not CLAIM.search(q_eff):
-            if len(claims) > 1:
-                r = out(f"Your upload mentions {len(claims)} claims: {', '.join(claims)}. Which one is your question about?", None, [f"upload: {filename}"], False, [read_step, ("Understand", "More than one claim in the upload, so the assistant asks.")], "upload")
-                r["media"] = shown
-                return r
-            found.append(f"claim {claims[0]}")
-            q_eff = (q_eff or "What is the status of this claim?") + f" (claim {claims[0]})"
-        elif len(gars) == 1 and not GARAGE.search(q_eff.upper()) and not claims and q_eff:
-            found.append(f"garage {gars[0]}")
-            q_eff += f" (garage {gars[0]})"
-        elif len(pols) == 1 and not POLICY.search(q_eff) and not claims and q_eff:
-            found.append(f"policy {pols[0]}")
-            q_eff += f" (policy {pols[0]})"
+    if ids:
+        if len(ids["direct"]) > 1 and not resolve_ids(typed)["direct"]:
+            r = out(f"Your upload mentions {len(ids['direct'])} claims: {', '.join(ids['direct'])}. Which one is your question about?", None, [f"upload: {filename}"], False, [read_step, ("Understand", "More than one claim in the upload, so the assistant asks.")], "upload")
+            r["media"] = shown
+            return r
+        found = [f"claim {c}" for c in ids["direct"]] or ([ids["group"][0]] if ids["group"] else []) or ([f"garage {ids['garage']}"] if ids["garage"] else [])
+        if not q_eff:
+            q_eff = "What is the status of this claim?" if ids["direct"] or ids["group"] else f"Is garage {ids['garage']} in the cashless network today?" if ids["garage"] else ""
+        elif ids["garage"] and not ids["direct"] and not ids["group"] and not GARAGE.search(q_eff.upper()):
+            q_eff += f" (garage {ids['garage']})"
     if not q_eff:
-        r = out("I read your upload but found no claim, policy or garage number in it. What would you like to know?", None, [f"upload: {filename}"], False, [read_step], "upload")
+        seen = f" It shows {', '.join(ids['unknown'])}, which is not in LaneSure's records." if ids and ids["unknown"] else ""
+        r = out(f"I read your upload but found no claim, policy, survey, payment, vehicle or garage number that is in LaneSure's records.{seen} Open \"What was read from the upload\" to see the text I got; if the number is there but misread, type it with your question.", "not_found", [f"upload: {filename}"], False, [read_step], "upload")
         r["media"] = shown
         return r
-    r = ask(q_eff, user, conversation_id)
+    r = ask(q_eff, user, conversation_id, upload_ids=ids)
     steps = [list(read_step)]
     if spoken:
         steps.append(["Understand", "The voice note is the question. It goes through the same gate as a typed one."])
@@ -436,6 +510,9 @@ def ask_media(question, user, conversation_id, media, filename=""):
     else:
         steps.append(["Understand", "No claim, policy or garage number was taken from the upload."])
     r["trace"] = steps + r["trace"]
+    if ids and not found and r.get("value") == "not_found":
+        seen = f" It shows {', '.join(ids['unknown'])}, which is not in LaneSure's records." if ids["unknown"] else ""
+        r["answer"] = f"I read your upload but found no claim, policy, survey, payment, vehicle or garage number in it that is in LaneSure's records.{seen} Open \"What was read from the upload\" to see the text I got; if the number is there but misread, type it with your question."
     if not r["refused"] and not spoken and typed and r["route"] in ("clause index", "not found"):
         qs = set(re.findall(r"[a-z]{4,}", typed.lower()))
         lines = [l.strip() for l in re.split(r"(?<=[.?!])\s+|\n", media["text"]) if len(l.strip()) > 15]

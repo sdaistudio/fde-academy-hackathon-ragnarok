@@ -1,0 +1,9 @@
+# One-click deploy on Render's free plan: https://render.com/deploy?repo=https://github.com/sdaistudio/fde-academy-hackathon-ragnarok
+services:
+  - type: web
+    name: fde-academy-hackathon-ragnarok
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/meta
+    autoDeploy: true
