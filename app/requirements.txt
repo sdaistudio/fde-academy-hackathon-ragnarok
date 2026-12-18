@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+pypdf
+openpyxl
+openai
+faster-whisper; sys_platform == "linux"

@@ -1,0 +1,6 @@
+# Own tests
+
+- `questions.jsonl`, `key.jsonl`: 24 questions in the kit's format, checked by `tools/score.py`. Run: `python eval/run.py` (add `--kit` to run the 45 scenarios the same way).
+- `retrieval.jsonl`: 41 questions, each with the file and clause that decide it and the kind of source. Run: `python eval/retrieval.py`; `INDEX_BASELINE=1` gives the index before the changes, `RETRIEVAL=1..4` each step.
+
+Results are in [../EVALUATION.md](../EVALUATION.md).

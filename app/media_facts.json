@@ -1,0 +1,91 @@
+{
+ "_note": "Facts that exist only in an image, a scan or a recording. Read once by hand and by local OCR/speech-to-text during the analysis, and seeded here. A production build would produce this file with an OCR and speech step at image build time.",
+ "odometer": {
+  "CL-26-0002811": {
+   "km": 162400,
+   "file": "17_Surveyor_Field_Notes/SV-26-0002811_field_note.jpg",
+   "note": "The first figure on the note is struck through; the initialled correction counts (manual 4.8)."
+  }
+ },
+ "loss_time": {
+  "CL-26-0001886": {
+   "time": "11:40 pm",
+   "hour": 23,
+   "file": "28_Customer_Chats/chat_screenshot_CL-26-0001886.png"
+  }
+ },
+ "complaint": {
+  "CL-26-0003158": {
+   "date": "2026-12-09",
+   "file": "19_Helpline_Recordings/helpline_recording_0412.wav"
+  }
+ },
+ "unreadable": {
+  "CL-26-0001255": {
+   "what": "fax",
+   "date": "2026-12-11",
+   "file": "27_Fax_Inbox/fax_2026-12-11_0937.pdf"
+  }
+ },
+ "authorisation": {
+  "CL-26-0002846": {
+   "authorised_customer": "CU-10006",
+   "aadhaar_last4": "4426",
+   "mobile_last4": "4002",
+   "file": "18_Customer_Letters/Authorisation_CL-26-0002846_scan.pdf"
+  }
+ },
+ "siu": {
+  "file": "23_SIU_Case_Summaries_Nov2026.pdf",
+  "cases": {
+   "CL-26-0005252": {
+    "reject": true,
+    "text": "the SIU recommends rejecting the claim and referring it to the Claims Manager for the rejection letter"
+   },
+   "CL-26-0004832": {
+    "reject": false,
+    "text": "the SIU found no evidence of fraud and recommends paying as assessed"
+   },
+   "CL-26-0004552": {
+    "reject": false,
+    "text": "the SIU found no evidence of fraud and recommends paying as assessed"
+   }
+  }
+ },
+ "scan_text": {
+  "Circular_LS-CL-2026-44_scanned.pdf": {
+   "note": "Read from the page image. The PDF also carries a hidden text layer that gives a different executive limit (Rs 1,60,000); the signed page is the rule, so the text layer is not indexed.",
+   "parts": [
+    [
+     "header",
+     "Circular LS/CL/2026/44, 11 December 2026. To claims staff in Region West-3. Subject: approval authority for flood claims in Region West-3."
+    ],
+    [
+     "paragraph 1",
+     "1. This circular applies to own-damage claims caused by heavy rainfall or flooding, intimated on or after 1 December 2026 and before 31 January 2027, and handled by Region West-3 desks in Pune, Kolhapur and Satara."
+    ],
+    [
+     "paragraph 2",
+     "2. For these claims, a Claims Executive approves a payable amount up to Rs 1,00,000. A payable amount above Rs 1,00,000 and up to Rs 5,00,000 is approved by a Claims Manager."
+    ],
+    [
+     "paragraph 3",
+     "3. The authority of the Head of Claims, and the rule that every constructive total loss goes to the Head of Claims, are unchanged."
+    ],
+    [
+     "paragraph 4",
+     "4. This circular applies to every approval made on or after its date, including claims intimated before it was issued."
+    ]
+   ]
+  },
+  "Circular_LS-CL-2026-41_scanned.pdf": {
+   "note": "Summary of the scanned page; the PDF has no text layer.",
+   "parts": [
+    [
+     "paragraph 1",
+     "Circular LS/CL/2026/41 (summary of the scanned page). Relaxation of the intimation period after the heavy rain of November 2026: for own-damage claims caused by heavy rainfall or flooding in Region West-3 (Pune, Kolhapur, Satara) where the loss occurred between 20 and 30 November 2026, a claim intimated or reported within 30 days of the loss is treated as intimated on time under clause F1."
+    ]
+   ]
+  }
+ }
+}

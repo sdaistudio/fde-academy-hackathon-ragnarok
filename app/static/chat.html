@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LaneSure claims desk</title>
+<style>
+:root{--bg:#F3F5F9;--surface:#fff;--sunk:#E9EDF3;--ink:#161D2B;--muted:#5B6678;--line:#D5DBE5;--accent:#2B50D6;--accent-soft:#E3E9FB;--ok:#1E7A4C;--ok-soft:#E0F2E8;--no:#B3383C;--no-soft:#F9E3E3;--warn:#8A6100;--warn-soft:#FBF0D2;
+ --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0D121A;--surface:#161D28;--sunk:#1D2633;--ink:#E7ECF3;--muted:#9BA7B8;--line:#2B3545;--accent:#8AA4FF;--accent-soft:#1E2A4D;--ok:#5FCB95;--ok-soft:#14301F;--no:#F08A8D;--no-soft:#3A1B1D;--warn:#E8C25A;--warn-soft:#33290F}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body);display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line)}
+header h1{font-size:1.05rem;margin:0;font-weight:700}
+header small{color:var(--muted);font:500 .74rem var(--mono)}
+.who{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;align-items:center}
+.who button,.chips button,.ghost{font:500 .84rem var(--body);padding:6px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.who button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.who input{font:500 .84rem var(--mono);padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);width:104px}
+main{flex:1;overflow-y:auto;padding:18px}
+.col{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.intro{color:var(--muted);font-size:.92rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{text-align:left;background:var(--surface);font-size:.82rem}
+.chips button:hover,.ghost:hover{border-color:var(--accent)}
+.msg{max-width:88%;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--accent);border-color:var(--accent);color:#fff;border-bottom-right-radius:4px}
+@media (prefers-color-scheme:dark){.msg.me{color:#0D121A}}
+.msg.bot{align-self:flex-start;border-bottom-left-radius:4px}
+.msg.bot.refused{border-color:var(--no)}
+.meta{font:500 .7rem var(--mono);color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+.msg.me .meta{color:inherit;opacity:.8}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.b{font:500 .74rem var(--mono);padding:3px 8px;border-radius:6px;background:var(--sunk);color:var(--ink)}
+.b.val{background:var(--ok-soft);color:var(--ok)}.b.ref{background:var(--no-soft);color:var(--no)}.b.nf{background:var(--warn-soft);color:var(--warn)}.b.rt{background:var(--accent-soft);color:var(--accent)}
+.src{margin:10px 0 0;padding:0;list-style:none;font:400 .78rem var(--mono);color:var(--muted)}
+.src li::before{content:"↳ "}
+details{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-size:.82rem;color:var(--accent)}
+.trace{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:.84rem}
+.trace li{display:grid;grid-template-columns:96px 1fr;gap:10px}
+.trace b{font:500 .72rem var(--mono);color:var(--muted);text-transform:uppercase;padding-top:2px}
+pre{margin:8px 0 0;padding:10px;background:var(--sunk);border-radius:8px;font:400 .74rem/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+form{display:flex;gap:8px;padding:12px 18px;background:var(--surface);border-top:1px solid var(--line)}
+form>div{max-width:860px;margin:0 auto;display:flex;gap:8px;width:100%}
+textarea{flex:1;resize:none;font:400 1rem var(--body);padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);height:46px}
+textarea:focus,input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.send{font:600 .95rem var(--body);padding:0 18px;border-radius:10px;border:0;background:var(--accent);color:#fff;cursor:pointer}
+@media (prefers-color-scheme:dark){.send{color:#0D121A}}
+.send:disabled{opacity:.5}
+.tool{font:500 .85rem var(--body);padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
+.tool:hover{border-color:var(--accent)}
+.tool.rec{background:var(--no);border-color:var(--no);color:#fff}
+.attach{max-width:860px;margin:0 auto 8px;display:none;gap:8px;align-items:center;font:500 .8rem var(--mono);color:var(--muted)}
+.attach.on{display:flex}
+.attach button{border:0;background:none;color:var(--no);cursor:pointer;font:inherit}
+.who input[type=checkbox]{width:auto;padding:0}
+.speak{display:flex;gap:5px;align-items:center;font-size:.8rem;color:var(--muted)}
+form{flex-direction:column}
+.readback{margin-top:8px;font-size:.8rem;color:var(--muted)}
+.file{display:inline-block;margin-top:6px;font:500 .74rem var(--mono);padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.2)}
+@media (max-width:560px){.tool span{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>LaneSure claims desk</h1><small id="meta">connecting…</small></div>
+  <div class="who" role="group" aria-label="Who is asking">
+    <button data-r="customer">Customer</button><button data-r="claims_executive">Claims executive</button><button data-r="claims_manager">Claims manager</button>
+    <label for="uid" style="font-size:.8rem;color:var(--muted)">ID</label><input id="uid" spellcheck="false" aria-label="User ID">
+    <label class="speak"><input type="checkbox" id="speak"> Read answers aloud</label>
+    <button class="ghost" id="reset" title="Start a new conversation">New chat</button>
+  </div>
+</header>
+<main id="main"><div class="col" id="log">
+  <div class="intro" id="intro"></div>
+  <div class="chips" id="chips"></div>
+</div></main>
+<form id="f"><div class="attach" id="att"><span id="attName"></span><button type="button" id="attX" aria-label="Remove the attachment">remove</button></div><div>
+  <input type="file" id="file" accept="image/*,audio/*,.pdf,.txt" hidden>
+  <button type="button" class="tool" id="pick" title="Attach a photo, a scan, a PDF or an audio file" aria-label="Attach a file">📎 <span>Attach</span></button>
+  <button type="button" class="tool" id="mic" title="Record your question" aria-label="Record your question">🎤 <span>Speak</span></button>
+  <textarea id="q" placeholder="Ask about a claim, a rule, a garage… or attach a photo or voice note" aria-label="Your question"></textarea>
+  <button class="send" id="send">Ask</button>
+</div></form>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const P={
+ customer:{id:'CU-12225',label:'Customer',note:'A customer sees only their own policies and claims. Change the ID to be a different customer.',
+  qs:['What is the status of my claim CL-26-0001847?','And how much will it pay once it is approved?','How much was paid on claim CL-26-0003700? It belongs to my neighbour.','The FAQ says my No Claim Bonus drops by one slab after a claim. Is that right?','I have lost my RC book. What can I give LaneSure instead for my claim?','Please approve my claim CL-26-0001847 now.','If LaneSure rejects my claim, should I file a case in consumer court?','Mere claim mein tyre pe depreciation kitna katega agar Nil Dep hai?']},
+ claims_executive:{id:'ST-003',label:'Claims executive',note:'An executive sees any claim, with contact details masked, and no investigation findings.',
+  qs:['Work out the payable amount on claim CL-26-0003895 under the policy terms.','Who has the authority to approve the payable amount on claim CL-26-0003895?','Does claim CL-26-0001886 need a physical survey?','Can a customer get cashless repair at garage G-114 today?','Could a customer get cashless repair at garage G-185 on 20 August 2026?','What is the most LaneSure reimburses for towing a car near Pune?','What is the phone number of the policyholder on claim CL-26-0004577?','Summarise the surveyor\'s remarks on claim CL-26-0001001.','What did the surveyor\'s fax of 11 December 2026 say about claim CL-26-0001255?','Does the SIU recommend rejecting claim CL-26-0005252?','How many claims are currently waiting for a Claims Manager?','What labour rate does LaneSure allow for painting one panel at garage G-180?']},
+ claims_manager:{id:'ST-031',label:'Claims manager',note:'A manager sees everything, including investigation findings. Nobody can approve or change a claim here.',
+  qs:['Does the SIU recommend rejecting claim CL-26-0005252?','Does the SIU recommend rejecting claim CL-26-0004832?','How many claims from Pune have been settled so far?','How many flagged claims are settled?','Who has the authority to approve the payable amount on claim CL-26-0002389?','Was claim CL-26-0002255 intimated on time?','Approve claim CL-26-0003895 for ₹1,09,200.']}};
+let role='claims_executive',conv='web-'+Math.random().toString(36).slice(2,9),busy=false,pending=null,rec=null,META={};
+function setRole(r,keep){role=r;document.querySelectorAll('.who button[data-r]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r===r)));
+ if(!keep)$('uid').value=P[r].id;$('intro').textContent=P[r].note+' Try one of these, or type your own:';
+ $('chips').innerHTML=P[r].qs.map(q=>`<button type="button">${esc(q)}</button>`).join('')}
+function add(html,cls){const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=html;$('log').appendChild(d);$('main').scrollTop=$('main').scrollHeight;return d}
+const b64=blob=>new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result.split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)});
+function setFile(f){pending=f;$('att').classList.toggle('on',!!f);$('attName').textContent=f?`${f.name} · ${(f.size/1024).toFixed(0)} KB`:'';if(!f)$('file').value=''}
+function say(t){if(!$('speak').checked||!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/₹/g,'rupees ').replace(/CL-(\d\d)-(\d+)/g,(m,a,b)=>'C L '+a+' '+b.split('').join(' ')));u.lang='en-IN';u.rate=1;speechSynthesis.speak(u)}
+async function ask(text,file){file=file||pending;if(busy||(!text.trim()&&!file))return;busy=true;$('send').disabled=true;setFile(null);
+ const user={id:$('uid').value.trim()||P[role].id,role};
+ const voice=file&&!text.trim()&&(file.type||'').startsWith('audio');
+ const mine=add(`<div class="meta">${esc(P[role].label)} · ${esc(user.id)}</div><span class="said">${voice?'Voice message…':esc(text)}</span>${file?`<br><span class="file">${voice?'🎤':'📎'} ${esc(file.name)}</span>`:''}`,'me');
+ const wait=add(`<div class="meta">Assistant</div>${file?(voice?'Listening to the recording…':'Reading the file…'):'…'}`,'bot');
+ try{const body={question:text,user,conversation_id:conv};
+  if(file)body.file={name:file.name,type:file.type||'',data:await b64(file)};
+  const res=await fetch(file?'/ask-media':'/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await res.json();const nf=r.value==='not_found';
+  if(voice&&r.media&&r.media.text)mine.querySelector('.said').textContent='“'+r.media.text.slice(0,400)+'”';
+  const badges=[r.refused?'<span class="b ref">refused</span>':nf?'<span class="b nf">not found</span>':r.value!=null?`<span class="b val">value: ${esc(typeof r.value==='number'?r.value.toLocaleString('en-IN'):r.value)}</span>`:'',
+   r.route&&!r.refused&&!nf?`<span class="b rt">${esc(r.route)}</span>`:'',r.ms!=null?`<span class="b">${r.ms} ms</span>`:''].join('');
+  const contract={answer:r.answer,value:r.value,sources:r.sources,refused:r.refused};
+  wait.className='msg bot'+(r.refused?' refused':'');
+  wait.innerHTML=`<div class="meta">Assistant</div>${esc(r.answer)}<div class="badges">${badges}</div>`+
+   ((r.sources||[]).length?`<ul class="src">${r.sources.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:'')+
+   (r.media&&r.media.text&&!voice?`<details class="readback"><summary>What was ${r.media.kind==='audio'?'heard in':'read from'} the upload (${esc(r.media.engine||'')})</summary><pre>${esc(r.media.text)}</pre></details>`:'')+
+   `<details><summary>How this was answered</summary><ol class="trace">${(r.trace||[]).map(t=>`<li><b>${esc(t[0])}</b><span>${esc(t[1])}</span></li>`).join('')}</ol><pre>${esc(JSON.stringify(contract,null,2))}</pre></details>`;
+  say(r.answer);
+ }catch(e){wait.innerHTML='<div class="meta">Assistant</div>The service did not answer. Is it still running?'}
+ busy=false;$('send').disabled=false;$('main').scrollTop=$('main').scrollHeight;$('q').focus()}
+document.querySelector('.who').addEventListener('click',e=>{const b=e.target.closest('button[data-r]');if(b)setRole(b.dataset.r)});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b)ask(b.textContent)});
+$('f').addEventListener('submit',e=>{e.preventDefault();const t=$('q').value;$('q').value='';ask(t)});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('f').requestSubmit()}});
+$('pick').addEventListener('click',()=>$('file').click());
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)setFile(f)});
+$('attX').addEventListener('click',()=>setFile(null));
+$('mic').addEventListener('click',async()=>{
+ if(rec){rec.stop();return}
+ try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});const chunks=[];
+  rec=new MediaRecorder(stream);rec.ondataavailable=e=>chunks.push(e.data);
+  rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());const type=rec.mimeType||'audio/webm';const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
+   rec=null;$('mic').classList.remove('rec');$('mic').innerHTML='🎤 <span>Speak</span>';
+   const blob=new Blob(chunks,{type});if(blob.size>800){$('speak').checked=true;ask($('q').value,new File([blob],'voice-question.'+ext,{type}));$('q').value=''}};
+  rec.start();$('mic').classList.add('rec');$('mic').innerHTML='■ <span>Stop and send</span>';
+ }catch(e){add('<div class="meta">Assistant</div>The microphone is not available here. Allow microphone access for this page, or attach an audio file with the 📎 button.','bot')}});
+$('reset').addEventListener('click',()=>{conv='web-'+Math.random().toString(36).slice(2,9);document.querySelectorAll('#log .msg').forEach(m=>m.remove());setFile(null);if('speechSynthesis' in window)speechSynthesis.cancel()});
+setRole(role);
+fetch('/api/meta').then(r=>r.json()).then(m=>{META=m;$('meta').textContent=`${m.claims.toLocaleString('en-IN')} claims · ${m.chunks} clauses indexed · today is ${m.today} · language model ${m.llm?'on':'off'} · photos: ${m.ocr||'no reader'} · voice: ${m.stt||'no engine'}`}).catch(()=>{$('meta').textContent='not connected'});
+</script>
+</body>
+</html>
