@@ -412,6 +412,18 @@ def who(user):
 
 
 def ask(question, user, conversation_id=None, upload_ids=None):
+    """Answers, and makes sure a lowered role is always visible: in the steps, and in the words of a refusal."""
+    r = _ask(question, user, conversation_id, upload_ids)
+    note = who(user)[1]
+    if note:
+        if not any(t[1] == note for t in r["trace"]):
+            r["trace"] = [("Gate", note)] + list(r["trace"])
+        if r["refused"]:
+            r["answer"] = r["answer"].rstrip() + " " + note
+    return r
+
+
+def _ask(question, user, conversation_id=None, upload_ids=None):
     question = "" if question is None else str(question)
     conversation_id = None if conversation_id in (None, "") else str(conversation_id)
     user, role_note = who(user)
