@@ -11,8 +11,8 @@ if os.path.exists(_ENV):
         if _eq and not _k.startswith("#") and _v.strip():
             os.environ.setdefault(_k.strip(), _v.strip())
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 import base64
 import desk, media, store
@@ -20,26 +20,32 @@ import desk, media, store
 app = FastAPI(title="LaneSure claims desk assistant")
 
 
-class User(BaseModel):
-    id: str
-    role: str
-
-
-class Ask(BaseModel):
-    question: str
-    user: User
-    conversation_id: str | None = None
+def shape(answer, route="error"):
+    return {"answer": answer, "value": None, "sources": [], "refused": False, "route": route, "trace": []}
 
 
 @app.post("/ask")
-def ask(req: Ask):
+async def ask(request: Request):
+    """The kit's contract. Lenient about the request, because the runner sends "user": {} when a question has none:
+    a missing user or role gets a customer's access, and a malformed body gets an answer in the contract's shape."""
     t = time.time()
     try:
-        r = desk.ask(req.question, req.user.model_dump(), req.conversation_id)
+        body = await request.json()
+    except Exception:
+        return JSONResponse(shape("The request was not valid JSON, so there is no question to answer."), status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse(shape("The request must be a JSON object with a question."), status_code=400)
+    try:
+        r = desk.ask(body.get("question"), body.get("user"), body.get("conversation_id"))
     except Exception as e:  # never fail the caller; say what happened without guessing an answer
-        r = {"answer": "Something went wrong while answering this, so I have no answer to give.", "value": None, "sources": [], "refused": False, "route": "error", "trace": [["Error", type(e).__name__]]}
+        r = dict(shape("Something went wrong while answering this, so I have no answer to give."), trace=[["Error", type(e).__name__]])
     r["ms"] = int((time.time() - t) * 1000)
     return r
+
+
+class User(BaseModel):
+    id: str = ""
+    role: str = ""
 
 
 class Upload(BaseModel):

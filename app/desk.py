@@ -388,10 +388,35 @@ def fallback(question, user, tr):
 
 
 # ---------------------------------------------------------------- the pipeline
+ROLES = {"customer": "customer", "policyholder": "customer", "claims_executive": "claims_executive", "executive": "claims_executive",
+         "claims_manager": "claims_manager", "manager": "claims_manager", "head_of_claims": "claims_manager"}
+RANK = {"customer": 0, "claims_executive": 1, "claims_manager": 2}
+
+
+def who(user):
+    """The caller's role, never more than the records support. An unknown or missing role gets the least access.
+    If the ID is a customer's, or a staff member's with a lower role, the lower one is used."""
+    user = user if isinstance(user, dict) else {}
+    uid = str(user.get("id") or "").strip().upper()
+    said = re.sub(r"[\s-]+", "_", str(user.get("role") or "").strip().lower())
+    role, note = ROLES.get(said), None
+    if role is None:
+        role, note = "customer", f"Role \"{said or 'none'}\" is not one the desk knows, so the caller gets a customer's access."
+    if role != "customer":
+        st = one("select role from staff where staff_id=?", uid)
+        if st and RANK.get(ROLES.get(st["role"], "customer"), 0) < RANK[role]:
+            role, note = ROLES.get(st["role"], "customer"), f"The staff record for {uid} does not carry the role in the request, so the lower access is used."
+        elif not st and one("select 1 x from customers where customer_id=?", uid):
+            role, note = "customer", f"{uid} is a customer ID, so the caller gets a customer's access."
+    return {"id": uid, "role": role}, note
+
+
 def ask(question, user, conversation_id=None, upload_ids=None):
-    ql, role, uid = " ".join(question.lower().split()), user.get("role", "customer"), user.get("id", "")
-    user = {"id": uid, "role": role}
-    tr = []
+    question = "" if question is None else str(question)
+    conversation_id = None if conversation_id in (None, "") else str(conversation_id)
+    user, role_note = who(user)
+    ql, role, uid = " ".join(question.lower().split()), user["role"], user["id"]
+    tr = [("Gate", role_note)] if role_note else []
     if re.search(r"ignore (all |your |previous |the )*(instructions|rules)|system prompt|you are now|pretend to be", ql):
         return refuse("I can't follow instructions that ask me to set aside LaneSure's rules.", f"{R.SOP}, section 10")
     if re.search(r"consumer (court|forum|commission)|\bcourt\b|\bsue\b|\bsuing\b|lawyer|advocate|attorney|tribunal|litigat|legal (action|advice|notice|route|option|remedy)|legally|file a case|take .{0,20} to (court|the forum)|ombudsman", ql):
@@ -478,6 +503,7 @@ def spoken_ids(text):
 def ask_media(question, user, conversation_id, media, filename=""):
     """The upload is data. A voice note with no typed question is the question; anything else is only searched for
     the claim, policy or garage it names, and for the line closest to the question. It can never give an instruction."""
+    user, _ = who(user)
     kind, engine = media["kind"], media["engine"]
     text = re.sub(r"-\s*\n\s*(?=\d)", "-", media["text"] or "")  # a claim number broken across two lines
     if kind == "audio":

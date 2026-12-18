@@ -89,6 +89,19 @@ Three further tests, all scored with the scorer's own `check()`:
 
 The first-run figures are the ones to trust: 94 of 110 for new wording, 37 of 49 on my own questions. Both sets are now "seen" and pass, which says little about the next unseen wording. The sweep is stronger evidence, because it is about other claims and the expected values come straight from the database, but note that the payable rules were derived from those same 815 stored amounts.
 
+## How the runner calls the service, and what that exposed
+
+`tools/runner.py` sends the questions one at a time, in file order, each with a 60-second limit. It retries once, after 5 seconds, on a dropped connection, a 5xx or a 429. Any other 4xx is not retried and the question is saved with no response, which the scorer counts as "no answer". When a question has no `user`, the runner sends `"user": {}`.
+
+Sending those shapes over HTTP (`python eval/contract.py <url>`) found two faults, both fixed:
+
+| Fault on first run | Now |
+|---|---|
+| `"user": {}`, a missing role, a numeric `conversation_id` or a null question returned HTTP 422, so the runner would have recorded no answer | Answered with HTTP 200 in the contract's shape; a caller with no role gets a customer's access |
+| An unknown role (for example `surveyor`) was treated as a claims executive, and the role in the request was trusted without looking at the ID | Unknown roles get the least access. A customer ID, or a staff ID whose record carries a lower role, cannot claim a higher one |
+
+14 of 14 request shapes are handled now. The kit's own 53 questions never send these shapes, so the score did not change; a hidden question set might.
+
 ## Anything else you measured (optional)
 
 - **Payable rule engine:** 815 of 815 payable amounts stored in the database reproduced exactly.
