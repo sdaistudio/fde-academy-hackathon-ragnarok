@@ -5,7 +5,7 @@ import datetime as dt, os, re
 import rules as R
 from store import CITIES, D, LABOUR, LABOUR_FILE, LABOUR_MULT, MEDIA, TODAY, garage_status, one, parse_date, q, search
 
-CONV = {}  # conversation_id -> last claim number
+import llm, memory  # the model steps, and conversation memory (Redis when configured)
 CLAIM = re.compile(r"CL-\d{2}-\d{7}", re.I)
 POLICY = re.compile(r"LS-PC-\d{2}-\d{6}", re.I)
 GARAGE = re.compile(r"\bG-\d{3}\b", re.I)
@@ -259,7 +259,9 @@ def claim_answer(ql, c, user, tr, extra_src):
             if p:
                 return out(f"{fmt(p['amount'])} was paid on claim {no} on {nice(D(p['paid_on']))}.", p["amount"], ["database: payments"], False, tr, "database")
         return payable_of(c, user, tr)
-    return status_of(c, tr, extra_src)
+    r = status_of(c, tr, extra_src)
+    r["_default"] = not re.search(r"status|where|update|stand|progress|happening|track|stage|about|details", ql)  # no handler matched the wording
+    return r
 
 
 # ---------------------------------------------------------------- rule questions with no claim
@@ -378,13 +380,13 @@ def fallback(question, user, tr):
     top = hits[0][1]
     srcs = [f"{c[0]}, {c[1]}" for _, c in hits[:3]]
     text = None
-    if os.environ.get("LLM_CHAIN") and not os.environ.get("LLM_OFF"):
-        from llm import word
-        text = word(question, [(f"{c[0]}, {c[1]}", c[2]) for _, c in hits])
+    if llm.on():
+        text = llm.word(question, [(f"{c[0]}, {c[1]}", c[2]) for _, c in hits])
     if not text:
         text = f"The closest rule in force is {top[0]}, {top[1]}: \"{top[2][:420]}\""
     return out(mask(text, user["role"]), None, srcs, False, tr + [("Fetch", f"Clause index search; draft, archive and other insurers' papers are never indexed. Best match: {top[0]}, {top[1]}."),
-               ("Answer", "Worded by the model from the retrieved clauses." if "closest rule" not in text else "No model configured, so the clause is quoted as found.")], "clause index")
+               ("Answer", f"Worded by a free model ({llm.LAST.get('model')}{', from cache' if llm.LAST.get('cached') else ''}) from the retrieved clauses only; every number in it was checked against them." if "closest rule" not in text
+                else "The clause is quoted as found: " + ("the model gave no usable wording." if llm.on() else "no model is configured."))], "clause index")
 
 
 # ---------------------------------------------------------------- the pipeline
@@ -414,6 +416,7 @@ def who(user):
 def ask(question, user, conversation_id=None, upload_ids=None):
     """Answers, and makes sure a lowered role is always visible: in the steps, and in the words of a refusal."""
     r = _ask(question, user, conversation_id, upload_ids)
+    r.pop("_default", None)
     note = who(user)[1]
     if note:
         if not any(t[1] == note for t in r["trace"]):
@@ -423,7 +426,13 @@ def ask(question, user, conversation_id=None, upload_ids=None):
     return r
 
 
-def _ask(question, user, conversation_id=None, upload_ids=None):
+def _model_note(label, new):
+    m = llm.LAST.get("model") or "a free model"
+    return ("Understand", f"The wording matched no handler, so a free model ({m}{', from cache' if llm.LAST.get('cached') else ''}) named what is being asked: {label.replace('_', ' ')}. "
+                          f"It is asked again in standard words: \"{new}\" The answer still comes from the records and rules, through the same access check.")
+
+
+def _ask(question, user, conversation_id=None, upload_ids=None, _depth=0):
     question = "" if question is None else str(question)
     conversation_id = None if conversation_id in (None, "") else str(conversation_id)
     user, role_note = who(user)
@@ -446,8 +455,8 @@ def _ask(question, user, conversation_id=None, upload_ids=None):
         tr.append(("Understand", h[0].upper() + h[1:] + "."))
     if not claims and ids["unknown"] and not ids["group"]:
         return not_found(f"{', '.join(ids['unknown'])} is not in LaneSure's records. Please check the number.", tr, [DB])
-    if not claims and not ids["group"] and conversation_id and CONV.get(conversation_id) and re.search(r"\b(it|its|that|this|the claim|same)\b", ql):
-        claims = [CONV[conversation_id]]
+    if not claims and not ids["group"] and conversation_id and memory.last_claim(conversation_id) and re.search(r"\b(it|its|that|this|the claim|same)\b", ql):
+        claims = [memory.last_claim(conversation_id)]
         tr.append(("Understand", f"Follow-up: \"it\" is claim {claims[0]} from the previous turn."))
     policy = one("select * from policies where policy_no=?", ids["policy"]) if ids["policy"] else None
     extra_src = []
@@ -485,11 +494,17 @@ def _ask(question, user, conversation_id=None, upload_ids=None):
         tr.append(("Gate", {"customer": "Customer: own policies and claims only." + (" The claim belongs to this customer." if rows else ""), "claims_executive": "Claims executive: any claim, contact details masked.", "claims_manager": "Claims manager: full read access."}.get(role, role)))
     if rows:
         c = rows[0]
-        if conversation_id:
-            CONV[conversation_id] = c["claim_no"]
+        memory.remember_claim(conversation_id, c["claim_no"])
         tr.append(("Understand", f"Claim {c['claim_no']}: {c['cause'].replace('_', ' ')}, {c['loss_city']}, status {c['status']}."))
         r = claim_answer(ql, c, user, tr, extra_src)
-        if extra_src and extra_src[0] not in r["sources"]:
+        if r.pop("_default", False) and _depth == 0 and llm.on():
+            new, label = llm.understand(question, c["claim_no"])
+            if new and label != "status":
+                note = _model_note(label, new)
+                r = _ask(new, user, conversation_id, None, 1)
+                r["trace"] = [note] + list(r["trace"])
+                r["route"] = r["route"] + " + model"
+        if extra_src and extra_src[0] not in r["sources"] and not r["refused"]:
             r["sources"] = extra_src + r["sources"]
         return r
     if role == "customer" and re.search(r"\bmy claims?\b|mera claim|mere claim", ql) and re.search(r"status|where|update|list|which|what are", ql):
@@ -501,6 +516,15 @@ def _ask(question, user, conversation_id=None, upload_ids=None):
         lst = "; ".join(f"{m['claim_no']} ({m['status']}, loss on {nice(D(m['loss_date']))})" for m in mine)
         return out(f"You have {len(mine)} claims: {lst}. Which one would you like to know more about?", None, [DB], False, tr + [("Understand", "No claim number given and more than one claim on file, so the assistant lists them and asks.")], "database")
     r = rule_answer(ql, user, policy, tr)
+    if not r and _depth == 0 and llm.on():
+        new, label = llm.understand(question)
+        if new:
+            note = _model_note(label, new)
+            r2 = _ask(new, user, conversation_id, upload_ids, 1)
+            if r2["route"] != "clause index" and not r2["answer"].startswith("I could not find a LaneSure rule"):
+                r2["trace"] = [note] + list(r2["trace"])
+                r2["route"] = r2["route"] + " + model"
+                return r2
     return r or fallback(question, user, tr)
 
 

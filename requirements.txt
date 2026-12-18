@@ -3,3 +3,7 @@ fastapi
 pypdf
 openpyxl
 openai
+langchain-core
+langchain-openai
+langsmith
+redis

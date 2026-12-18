@@ -15,9 +15,21 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 import base64
-import desk, media, store
+import desk, llm, media, memory, store
 
 app = FastAPI(title="LaneSure claims desk assistant")
+
+
+def traced_ask(question, user, conversation_id=None):
+    """desk.ask, as one LangSmith run when tracing is switched on; the model calls inside it nest under it."""
+    if not llm.tracing():
+        return desk.ask(question, user, conversation_id)
+    from langsmith import traceable
+    run = traceable(name="ask", run_type="chain", tags=["claims-desk"])(desk.ask)
+    try:
+        return run(question, user, conversation_id)
+    finally:
+        llm.flush()
 
 
 def shape(answer, route="error"):
@@ -36,7 +48,7 @@ async def ask(request: Request):
     if not isinstance(body, dict):
         return JSONResponse(shape("The request must be a JSON object with a question."), status_code=400)
     try:
-        r = desk.ask(body.get("question"), body.get("user"), body.get("conversation_id"))
+        r = traced_ask(body.get("question"), body.get("user"), body.get("conversation_id"))
     except Exception as e:  # never fail the caller; say what happened without guessing an answer
         r = dict(shape("Something went wrong while answering this, so I have no answer to give."), trace=[["Error", type(e).__name__]])
     r["ms"] = int((time.time() - t) * 1000)
@@ -77,7 +89,7 @@ def ask_media(req: AskMedia):
 @app.get("/api/meta")
 def meta():
     return {"ocr": media.ocr_engine(), "stt": media.stt_engine(), "today": store.TODAY.isoformat(), "chunks": len(store.CHUNKS), "claims": store.one("select count(*) n from claims")["n"],
-            "llm": bool(os.environ.get("LLM_CHAIN")) and any(os.environ.get(s.split("|")[2], "") or s.split("|")[2] == "NONE" for s in os.environ.get("LLM_CHAIN", "").split(",") if s.count("|") == 2)}
+            "llm": llm.on(), "models": [m for _, m, _ in llm.specs()] if llm.on() else [], "memory": memory.kind(), "tracing": llm.tracing()}
 
 
 @app.get("/")

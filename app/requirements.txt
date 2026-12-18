@@ -3,5 +3,9 @@ uvicorn
 pypdf
 openpyxl
 openai
+langchain-core
+langchain-openai
+langsmith
+redis
 faster-whisper; sys_platform == "linux"
 av<17; sys_platform == "linux"

@@ -83,7 +83,7 @@ The details are in [EVALUATION.md](EVALUATION.md), the product brief in [PRD.md]
 
 ## Built with
 
-Python 3.12, FastAPI, uvicorn, pypdf, openpyxl, SQLite (read-only). Uploads: Tesseract or Apple Vision for images, mlx-whisper or faster-whisper for speech, the browser's own speech synthesis for reading answers aloud. BM25 is written by hand in `app/store.py`; there are no embeddings and no vector store. No model is needed to run it; the optional wording step uses the kit's `LLM_CHAIN` with free Groq or OpenRouter models through the `openai` client. Built with Claude Code as the AI coding tool. The container builds and runs locally; `render.yaml` is a one-file deploy for Render's free plan, and the kit's `gcloud run deploy` command works as written (give it 1 GiB of memory for voice).
+Python 3.12, FastAPI, uvicorn, pypdf, openpyxl, SQLite (read-only). Uploads: Tesseract or Apple Vision for images, mlx-whisper or faster-whisper for speech, the browser's own speech synthesis for reading answers aloud. BM25 is written by hand in `app/store.py`; there are no embeddings and no vector store. No model is needed to run it; the optional wording step uses the kit's `LLM_CHAIN` with free Groq or OpenRouter models through the `openai` client. Built with Claude Code as the AI coding tool. The container builds and runs locally; `render.yaml` is a one-file deploy for Render's free plan, and the kit's `gcloud run deploy` command works as written (give it 1 GiB of memory for voice). The model steps run through LangChain (`langchain-openai`) on OpenRouter's free models, with Redis for conversation memory and the model-answer cache and LangSmith for tracing; all three are optional and off without their keys (`app/.env.example`).
 
 ---
 
