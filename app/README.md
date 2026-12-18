@@ -33,5 +33,5 @@ No key is needed: every scenario answer is produced by code and templates. Witho
 - Own tests and retrieval measurements are in `eval/`; see `EVALUATION.md`.
 - The rule handlers match questions by keyword patterns. They were written with the kit's 45 scenarios in view, so the score on those says little about unseen phrasing.
 - `media_facts.json` and the circular figures in `rules.py` are seeded by hand. If the hidden test changes a scan, an image or a circular, those answers will be stale. The database, bulletins, garage list and labour card are read live from `DATA_DIR`.
-- Uploads: the image reader and speech engine depend on the machine (Tesseract or Apple Vision; mlx-whisper, faster-whisper or Groq). The container's engines are untested. An upload only supplies an ID or the spoken question; facts inside a photo (an odometer reading, say) are not extracted.
+- Uploads: the image reader and speech engine depend on the machine (Tesseract or Apple Vision; mlx-whisper, faster-whisper or Groq). The container's engines (Tesseract, faster-whisper) were run locally in Docker. An upload only supplies an ID or the spoken question; facts inside a photo (an odometer reading, say) are not extracted.
 - Conversation memory is in process and lost on restart.

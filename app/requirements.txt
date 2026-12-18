@@ -4,3 +4,4 @@ pypdf
 openpyxl
 openai
 faster-whisper; sys_platform == "linux"
+av<17; sys_platform == "linux"

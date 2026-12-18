@@ -18,6 +18,7 @@ A claims assistant for LaneSure's customers, claims executives and claims manage
 - **Knows which rule is in force on which date.** "Could a customer get cashless repair at garage G-185 on 20 August 2026?" is answered from a timeline built from the 1 November network list and every weekly bulletin, including a bulletin that corrects an earlier one. Approval limits, photo-assessment limits and towing limits are dated the same way.
 - **Refuses and says "not found" as two different things.** An executive asking for an investigation finding is refused with no detail repeated. A fax that cannot be read is answered as not found, with the manual clause that says what to do about it. A customer asking about a neighbour's claim is refused before anything is fetched.
 
+- **Finds the claim from whatever number the person has.** A claim, survey, payment, grievance, policy, vehicle registration or customer number all lead to the claim, typed or read from an upload, with spaces for hyphens or a letter O for a zero.
 - **Takes a photo, a scan or a voice note with the question.** Attach a chat screenshot and ask "does this need a physical survey?": the assistant reads the image, finds the claim number in it, checks the asker may see that claim, and answers from LaneSure's records. Or press Speak, ask out loud, and have the answer read back with its sources on screen.
 
 ## How it works
@@ -79,7 +80,7 @@ The details are in [EVALUATION.md](EVALUATION.md), the product brief in [PRD.md]
 
 ## Built with
 
-Python 3.12, FastAPI, uvicorn, pypdf, openpyxl, SQLite (read-only). Uploads: Tesseract or Apple Vision for images, mlx-whisper or faster-whisper for speech, the browser's own speech synthesis for reading answers aloud. BM25 is written by hand in `app/store.py`; there are no embeddings and no vector store. No model is needed to run it; the optional wording step uses the kit's `LLM_CHAIN` with free Groq or OpenRouter models through the `openai` client. Built with Claude Code as the AI coding tool. Not deployed yet.
+Python 3.12, FastAPI, uvicorn, pypdf, openpyxl, SQLite (read-only). Uploads: Tesseract or Apple Vision for images, mlx-whisper or faster-whisper for speech, the browser's own speech synthesis for reading answers aloud. BM25 is written by hand in `app/store.py`; there are no embeddings and no vector store. No model is needed to run it; the optional wording step uses the kit's `LLM_CHAIN` with free Groq or OpenRouter models through the `openai` client. Built with Claude Code as the AI coding tool. The container builds and runs locally; `render.yaml` is a one-file deploy for Render's free plan, and the kit's `gcloud run deploy` command works as written (give it 1 GiB of memory for voice).
 
 ---
 
