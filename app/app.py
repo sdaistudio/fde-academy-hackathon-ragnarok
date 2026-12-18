@@ -15,7 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 import base64
-import desk, llm, media, memory, store
+import desk, llm, media, memory, store, vector
 
 app = FastAPI(title="LaneSure claims desk assistant")
 
@@ -89,7 +89,7 @@ def ask_media(req: AskMedia):
 @app.get("/api/meta")
 def meta():
     return {"ocr": media.ocr_engine(), "stt": media.stt_engine(), "today": store.TODAY.isoformat(), "chunks": len(store.CHUNKS), "claims": store.one("select count(*) n from claims")["n"],
-            "llm": llm.on(), "models": [m for _, m, _ in llm.specs()] if llm.on() else [], "memory": memory.kind(), "tracing": llm.tracing()}
+            "llm": llm.on(), "models": [m for _, m, _ in llm.specs()] if llm.on() else [], "memory": memory.kind(), "tracing": llm.tracing(), "vectors": "pinecone" if vector.on() else None}
 
 
 @app.get("/")

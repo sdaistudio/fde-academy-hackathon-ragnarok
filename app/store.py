@@ -199,6 +199,32 @@ def wording_wanted(query):
     return None
 
 
+VEC_BOOST, VEC_ONLY = float(os.environ.get("VEC_BOOST", "0.5")), float(os.environ.get("VEC_ONLY", "8.0"))
+_BY_ID = {}
+
+
+def _with_vectors(query, scored, want, claim_cards):
+    """Hybrid search. Pinecone ranks chunks by meaning; a chunk it ranks high gets its keyword score raised, and one the
+    keywords missed altogether enters with a modest score of its own. The same version and access filters apply."""
+    import vector
+    ids = vector.search(query) if vector.on() else []
+    if not ids:
+        return scored
+    if not _BY_ID:
+        _BY_ID.update({vector.chunk_id(c): i for i, c in enumerate(CHUNKS)})
+    have, n = {i: s for s, i in scored}, len(ids)
+    for r, cid in enumerate(ids):
+        i = _BY_ID.get(cid)
+        if i is None:
+            continue
+        name, rank = CHUNKS[i][0], CHUNKS[i][3]
+        if (rank == 9 and not claim_cards) or (want and "Policy_Wording" in name and f"_{want}." not in name):
+            continue
+        near = 1 - r / n  # 1 for the closest chunk, falling to 0
+        have[i] = have[i] * (1 + VEC_BOOST * near) if i in have else VEC_ONLY * near * (1.3 - 0.1 * min(rank, 6))
+    return [(s, i) for i, s in have.items()]
+
+
 def search(query, k=4, claim_cards=True):
     """BM25 over the clause chunks with a small bonus for higher authority. From level 2 the query is widened with the
     desk's vocabulary; from level 3 the three policy wordings are treated as versions of one document, not three documents."""
@@ -223,6 +249,7 @@ def search(query, k=4, claim_cards=True):
                 s += idf * f * 2.5 / (f + 1.5 * (0.25 + 0.75 * len(d) / _AVG))
         if s:
             scored.append((s * ((1.3 - 0.1 * min(rank, 6)) if LEVEL >= 4 else (1.15 - 0.05 * min(rank, 6))), i))
+    scored = _with_vectors(query, scored, want, claim_cards)
     out, seen, texts = [], set(), set()
     for s, i in sorted(scored, key=lambda x: (x[0], CHUNKS[x[1]][0]), reverse=True):
         c = CHUNKS[i]

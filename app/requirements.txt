@@ -9,3 +9,4 @@ langsmith
 redis
 faster-whisper; sys_platform == "linux"
 av<17; sys_platform == "linux"
+pinecone>=10.1.0

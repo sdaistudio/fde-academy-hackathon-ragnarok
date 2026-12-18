@@ -42,3 +42,10 @@
 - **Supporting pieces:** Redis holds the conversation's last claim, so a follow-up works when two requests land on different copies of the service, and caches model replies so a repeated question costs no call. LangSmith records each question and the model calls inside it. All three are optional: with no keys the assistant behaves exactly as it did before.
 - **Trade-off:** the question text leaves the service for a third-party model, a question that reaches the model takes seconds where the rest take milliseconds, and free models are rate-limited. A wrong label sends the question to the wrong handler, which gives a true answer to a different question.
 - **Revisit when:** the model step is measured on fresh questions: the share it labels correctly, and the share it wrongly labels as a request to act.
+
+## Decision 7: Pinecone beside the keyword search, not in place of it
+- **Context:** keyword search (Decision 4) finds the deciding clause in the top 5 for 93% of my 41 test questions, but it cannot match a question that shares no words with the clause.
+- **Options:** (a) replace BM25 with vectors; (b) keep BM25 alone; (c) hybrid: Pinecone ranks by meaning, BM25 by words, and the two are combined.
+- **Chosen because:** (c) keeps what already works. Clause numbers, endorsement codes and amounts are exact strings, which keyword search is good at and embeddings are not. A chunk Pinecone ranks high has its keyword score raised; one the keywords missed enters with a modest score of its own. The version filter (v3, v4 or v5 wording) and the rule that hides claim-level facts from customers are applied after Pinecone answers, in this service. Pinecone embeds the text itself, so no embedding model runs here.
+- **Trade-off:** a network call on every searched question, a second copy of the documents to keep in step (`python app/vector.py` after the data changes), and two weights (`VEC_BOOST`, `VEC_ONLY`) that are guesses until measured. Facts about single claims are not uploaded.
+- **Revisit when:** `python eval/retrieval.py` has been run with Pinecone on. If top-5 or top-1 does not improve on fresh questions, switch it off (`VECTOR_OFF=1`).
