@@ -1,0 +1,11 @@
+eval
+screenshots
+hackathon
+scenarios
+tools
+answers.jsonl
+Dockerfile
+render.yaml
+app/.cache
+app/.env
+**/__pycache__

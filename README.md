@@ -6,7 +6,7 @@ A claims assistant for LaneSure's customers, claims executives and claims manage
 
 | | |
 |---|---|
-| Live assistant | [TO ADD after deploy: https://YOUR-URL/ask, https://YOUR-URL/ to chat, https://YOUR-URL/docs] |
+| Live assistant | https://ragnarok-claims-desk.vercel.app/ask (the endpoint), https://ragnarok-claims-desk.vercel.app/ (chat), https://ragnarok-claims-desk.vercel.app/docs. Hosted on Vercel: typed questions only there; photo and voice uploads need the container (`docker build`), which carries Tesseract and Whisper |
 | Video walkthrough | [TO ADD: link, 8 to 10 minutes] |
 | Team | Surinder Dhanjal (solo) · [@sdaistudio](https://github.com/sdaistudio) |
 

@@ -1,0 +1,5 @@
+# For Vercel (api/index.py). The container installs app/requirements.txt, which adds speech-to-text.
+fastapi
+pypdf
+openpyxl
+openai

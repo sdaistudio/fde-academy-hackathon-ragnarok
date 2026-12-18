@@ -102,6 +102,12 @@ Sending those shapes over HTTP (`python eval/contract.py <url>`) found two fault
 
 14 of 14 request shapes are handled now. The kit's own 53 questions never send these shapes, so the score did not change; a hidden question set might.
 
+## The live service
+
+Hosted on Vercel at https://ragnarok-claims-desk.vercel.app. Scored there with `tools/runner.py` and `tools/score.py` four times in a row on 19 December 2026: 53 of 53 answered and 110 of 110 each time, median answer time 458 ms from a laptop in India (the function runs in Washington, D.C.). The 14 request shapes in `eval/contract.py` pass there too.
+
+Two limits of this host. Uploads are not read: the function has no Tesseract or Whisper, so a photo or voice note gets "No image reader is available on this server" and nothing is guessed. And conversation memory lives in the running process; a follow-up that lands on a different copy of the function would lose its thread. That did not happen in four runs, but nothing prevents it.
+
 ## Anything else you measured (optional)
 
 - **Payable rule engine:** 815 of 815 payable amounts stored in the database reproduced exactly.
