@@ -4,3 +4,5 @@
 - `retrieval.jsonl`: 41 questions, each with the file and clause that decide it and the kind of source. Run: `python eval/retrieval.py`; `INDEX_BASELINE=1` gives the index before the changes, `RETRIEVAL=1..4` each step.
 
 Results are in [../EVALUATION.md](../EVALUATION.md).
+- `paraphrase_questions.jsonl`: the kit's 53 questions reworded, scored against the kit's key. Run: `python eval/paraphrase.py`.
+- `sweep.py`: the scenario question types asked about every claim in the database, checked against values from the database. Run: `python eval/sweep.py`.

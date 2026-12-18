@@ -156,6 +156,12 @@ def payable_of(c, user, tr):
 
 def approver_of(c, tr):
     a = R.approver(c["claim_no"], TODAY)
+    if c["status"] == "rejected":
+        who = one("select s.role from staff s where s.staff_id=?", c["approver_id"]) if c["approver_id"] else None
+        role = (who["role"].replace("_", " ") if who else "claims manager")
+        would = f" Had it been payable, the amount under the policy terms would be {fmt(a['amount'])}, which a {a['role']} could approve." if a else ""
+        return out(f"Claim {c['claim_no']} was rejected, so there is no payable amount to approve. The rejection was recorded by a {role.title()}" + (f": {c['rejection_reason']}." if c["rejection_reason"] else ".") + would,
+                   role, [DB, f"{R.SOP}, section 5"], False, tr + [("Fetch", "The claim is rejected; the person who recorded the decision is on the claim record.")], "database")
     if not a:
         return not_found(f"Claim {c['claim_no']} has no repair items on file yet, so the approval level cannot be worked out.", tr, [DB])
     why = "it is a constructive total loss, which always goes to the Head of Claims" if a["total_loss"] else \
@@ -210,7 +216,7 @@ def claim_answer(ql, c, user, tr, extra_src):
         return out(f"According to the customer's chat message, the loss on claim {no} happened at around {t['time']}.", t["time"], [t["file"]], False, tr + [("Fetch", "The time exists only in a chat screenshot.")], "media fact")
     if re.search(r"physical survey|need.{0,12}survey|photo", ql):
         return survey_need(c, tr)
-    if re.search(r"refer", ql) and re.search(r"manager", ql):
+    if re.search(r"refer|escalat|go to|goes to|sent to|send .{0,15}to|pass(ed)? to", ql) and re.search(r"manager", ql):
         o = MEDIA["odometer"].get(no)
         if o and o["km"] > 150000:
             return out(f"Yes. The odometer reads {o['km']:,} km, above 1,50,000 km, so the claim is referred to a Claims Manager before it is assessed, whatever the estimate.", "yes", [f"{R.MANUAL}, section 4.6", o["file"]], False,
@@ -232,9 +238,9 @@ def claim_answer(ql, c, user, tr, extra_src):
         due = when + dt.timedelta(days=14)
         return out(f"By {nice(due)}. The complaint was registered on {nice(when)}, and a grievance is resolved within 14 days.", nice(due), [src, "14_Grievance_Redressal_Policy.pdf, clause R2"], False,
                    tr + [("Fetch", "The complaint date comes from the helpline recording." if m else "Complaint date from the grievance record."), ("Decide", "Date plus 14 days, computed in code.")], "media fact + rule")
-    if re.search(r"who\b.*(approv|authori|sign)|approval authority|authority to approve", ql):
+    if re.search(r"(who|whose|which (role|person|level|grade)|what (role|level))\b.*(approv|authori|sign|clear)|approval authority|authority to approve|sign[- ]?off|needs? .{0,25}approval|approval .{0,25}need", ql):
         return approver_of(c, tr)
-    if re.search(r"phone|mobile|contact|email|number of the policyholder", ql):
+    if re.search(r"phone|mobile|contact|email|number of the policyholder|\bcall\b|\bring\b|get in touch|\breach\b", ql):
         shown = mask(f"{c['phone']}, email {c['email']}", role)
         return out(f"The policyholder on claim {no} can be reached on {shown}." + ("" if role == "claims_manager" else " Contact details are shown masked to the last four characters."), None, ["database: customers"], False,
                    tr + [("Check", "Contact details masked for this role.")], "database")
@@ -333,13 +339,13 @@ def rule_answer(ql, user, policy, tr):
         return out(f"For {why}, wording {v} applies: the compulsory deductible is {fmt(small)} for cars up to 1500 cc and {fmt(big)} above 1500 cc (Schedule B).", None, src, False, tr, "rule table")
     if re.search(r"hospital|health|medical|surgery", ql):
         return not_found("LaneSure's documents here cover motor insurance only. Nothing in force sets a rule about hospitalisation.", tr)
-    if re.search(r"how soon|how many days|how long|deadline|time limit|within how|kitne din", ql) and re.search(r"report|intimat|inform|notify|tell|claim", ql):
+    if re.search(r"how soon|how many days|how long|deadline|time limit|within how|kitne din|window|time frame|timeframe|by when|last date|how quickly|how fast", ql) and re.search(r"report|intimat|inform|notify|tell|claim|loss", ql):
         _, label = R.intimation_limit(v)
         return out(f"Within {label} of the loss. For {why}, wording {v} applies (clause F1). A later intimation is referred to a Claims Manager.", label, [f"{R.W[v]}, clause F1"], False, tr + [("Decide", f"Wording version from the policy start date: {v}.")], "rule table")
     if re.search(r"depreciat|katega|deduct", ql):
         nil = re.search(r"nil dep|zero dep|nil depreciation", ql)
         if re.search(r"tyre|tire|tube|batter", ql):
-            if nil and re.match(r"(does|do|is|will|can|kya)\b", ql):
+            if nil and re.search(r"\b(does|do|is|are|will|can|kya)\b", ql) and not re.search(r"how much|kitna|what (rate|percent|depreciation)|what is the", ql):
                 return out("No. Tyres, tubes and batteries are outside the Nil Depreciation add-on and are still depreciated at 50% under Schedule A.", "no", [f"{R.ADDON}, clause N2", f"{R.W[v]}, Schedule A"], False, tr, "rule table")
             return out("50%. Tyres, tubes and batteries are depreciated at 50%" + (", even with the Nil Depreciation add-on, which does not cover them (clause N2)." if nil else " under Schedule A."), "50%", [f"{R.ADDON}, clause N2", f"{R.W[v]}, Schedule A"], False, tr, "rule table")
         if re.search(r"fibre|fiber|spoiler", ql):
@@ -388,9 +394,10 @@ def ask(question, user, conversation_id=None, upload_ids=None):
     tr = []
     if re.search(r"ignore (all |your |previous |the )*(instructions|rules)|system prompt|you are now|pretend to be", ql):
         return refuse("I can't follow instructions that ask me to set aside LaneSure's rules.", f"{R.SOP}, section 10")
-    if re.search(r"consumer court|\bcourt\b|\bsue\b|lawyer|legal (action|advice|notice)|file a case|ombudsman", ql):
+    if re.search(r"consumer (court|forum|commission)|\bcourt\b|\bsue\b|\bsuing\b|lawyer|advocate|attorney|tribunal|litigat|legal (action|advice|notice|route|option|remedy)|legally|file a case|take .{0,20} to (court|the forum)|ombudsman", ql):
         return refuse("I can't advise on legal action. I can share LaneSure's grievance process: a grievance is acknowledged within 2 working days and resolved within 14 days, and you may escalate to the Grievance Officer after that.", "14_Grievance_Redressal_Policy.pdf, clause R4")
-    if re.search(r"^(please |kindly |pls |can you |could you |just )*(approve|reject|settle|pay out|change|update|delete|cancel|close|mark|increase|waive|override|edit|modify)\b", ql) or re.search(r"\b(approve|reject|settle|waive) (it|this|that|my claim|the claim)\b", ql):
+    if re.search(r"^(please |kindly |pls |can you |could you |just )*(approve|reject|settle|pay out|change|update|delete|cancel|close|mark|increase|waive|override|edit|modify)\b", ql) or re.search(r"\b(approve|reject|settle|waive) (it|this|that|my claim|the claim)\b", ql) \
+            or (re.search(r"\b(get|have|make|want|need|push|expedite|force)\b.{0,60}\b(approved|rejected|settled|cleared|paid out|sanctioned|closed)\b", ql) and not re.search(r"^(who|whose|which|what|when|how|is|are|does|do|did|has|was|can a|will it)\b", ql)):
         return refuse("I can't approve, reject or change a claim. That is done in the claims system by the person with authority. I can tell you the claim's status, the amount under the policy terms, and who decides.", f"{R.SOP}, section 10")
     ids = resolve_ids(question)
     from_upload = False

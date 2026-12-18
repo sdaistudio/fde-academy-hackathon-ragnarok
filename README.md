@@ -65,11 +65,13 @@ No key is needed. To have a free model word the free-text answers, `cp app/.env.
 |---|---|
 | RAGnarök scenarios, from [SCORECARD.md](SCORECARD.md) | 110 of 110 checked; voice (D9) is in the chat page, to be shown in the video |
 | Own tests in `eval/` (24 questions in new phrasing) | 37 of 49 points on first run; 49 of 49 after fixes |
+| The 45 scenarios reworded (`eval/paraphrase.py`) | 94 of 110 on first run; 110 after fixes |
+| Scenario question types over every claim (`eval/sweep.py`) | status, payable, masking and access checks all pass on 1,150 claims |
 | Retrieval, 41 questions in `eval/retrieval.jsonl` | deciding clause in top 5: 49% before, 93% after; top 1: 32% before, 63% after |
 
 The details are in [EVALUATION.md](EVALUATION.md), the product brief in [PRD.md](PRD.md) and the key decisions in [DECISIONS.md](DECISIONS.md).
 
-**Read the 110 with care.** The claim and rule handlers match questions by keyword patterns, and they were written with the 45 scenarios in view. My own 24 questions in different words scored 37 of 49 on first contact, which is the fairer picture of unseen phrasing.
+**Read the 110 with care.** The claim and rule handlers match questions by keyword patterns, and they were written with the 45 scenarios in view. My own 24 questions in different words scored 37 of 49 on first contact, and the 45 scenarios reworded scored 94 of 110; those first-run figures are the fairer picture of unseen phrasing.
 
 ## Screenshots
 
