@@ -18,6 +18,8 @@ FREE_DEFAULT = ["nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-s
 TIMEOUT, MAX_MODELS = 6, 2
 _CHAIN = {}
 LAST = {"model": None, "cached": False}
+import concurrent.futures, time
+_POOL, DEADLINE, _DOWN_UNTIL = concurrent.futures.ThreadPoolExecutor(max_workers=4), 10, 0.0
 
 
 def specs():
@@ -64,7 +66,19 @@ def _run(name, system, human, max_tokens):
     try:
         from langchain_core.prompts import ChatPromptTemplate
         chain = ChatPromptTemplate.from_messages([("system", "{system}"), ("human", "{human}")]) | _models(max_tokens)
-        msg = chain.invoke({"system": system, "human": human}, config={"run_name": name, "tags": ["claims-desk", name]})
+        # a hard wall-clock limit: a model that stalls must never hold up the answer
+        import concurrent.futures as cf
+        global _DOWN_UNTIL
+        if time.time() < _DOWN_UNTIL:
+            LAST["error"] = "model step paused after a stall"
+            return None
+        fut = _POOL.submit(chain.invoke, {"system": system, "human": human}, {"run_name": name, "tags": ["claims-desk", name]})
+        try:
+            msg = fut.result(timeout=DEADLINE)
+        except cf.TimeoutError:
+            _DOWN_UNTIL = time.time() + 120
+            LAST["error"] = "no reply within %d s" % DEADLINE
+            return None
     except Exception as e:
         LAST["error"] = (type(e).__name__ + ": " + re.sub(r"sk-[A-Za-z0-9_-]+", "<key>", str(e)))[:300]
         return None
