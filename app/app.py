@@ -89,7 +89,7 @@ def ask_media(req: AskMedia):
 @app.get("/api/meta")
 def meta():
     return {"ocr": media.ocr_engine(), "stt": media.stt_engine(), "today": store.TODAY.isoformat(), "chunks": len(store.CHUNKS), "claims": store.one("select count(*) n from claims")["n"],
-            "llm": llm.on(), "models": [m for _, m, _ in llm.specs()] if llm.on() else [], "memory": memory.kind(), "tracing": llm.tracing(), "vectors": "pinecone" if vector.on() else None}
+            "llm": llm.on(), "models": [m for _, m, _ in llm.specs()] if llm.on() else [], "memory": memory.kind(), "tracing": llm.tracing(), "vectors": "pinecone" if vector.on() else None, "llm_last_error": llm.LAST.get("error")}
 
 
 @app.get("/")
@@ -100,3 +100,23 @@ def home():
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8000)))
+
+
+@app.get("/api/llm-check")
+def llm_check(model: str = ""):
+    """One tiny model call, to see whether the model chain (or one named free model) works. Never shows a key."""
+    if not llm.on():
+        return {"on": False}
+    if model:
+        if not model.endswith(":free") or not os.environ.get("OPENROUTER_API_KEY"):
+            return {"error": "free OpenRouter models only"}
+        try:
+            from langchain_openai import ChatOpenAI
+            t = time.time()
+            m = ChatOpenAI(model=model, base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"], timeout=20, max_retries=0, temperature=0, max_tokens=300)
+            r = m.invoke('Reply with JSON only: {"label": "contact"}')
+            return {"model": model, "reply": str(r.content)[:80], "seconds": round(time.time() - t, 1)}
+        except Exception as e:
+            return {"model": model, "error": (type(e).__name__ + ": " + str(e))[:160]}
+    out = llm._run("check", "Reply with the single word OK.", "Say OK. (" + str(int(time.time())) + ")", 300)
+    return {"on": True, "reply": (out or "")[:40], "model": llm.LAST.get("model"), "error": llm.LAST.get("error")}

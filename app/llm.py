@@ -14,7 +14,7 @@ import hashlib, json, os, re
 import memory
 
 OPENROUTER = "https://openrouter.ai/api/v1"
-FREE_DEFAULT = ["google/gemma-4-31b-it:free", "z-ai/glm-5.3:free", "google/gemma-4-26b-a4b-it:free"]
+FREE_DEFAULT = ["nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free"]  # checked live on 2026-12-19; the Gemma and GLM free models were rate-limited
 TIMEOUT, MAX_MODELS = 9, 3
 _CHAIN = {}
 LAST = {"model": None, "cached": False}
@@ -65,12 +65,15 @@ def _run(name, system, human, max_tokens):
         from langchain_core.prompts import ChatPromptTemplate
         chain = ChatPromptTemplate.from_messages([("system", "{system}"), ("human", "{human}")]) | _models(max_tokens)
         msg = chain.invoke({"system": system, "human": human}, config={"run_name": name, "tags": ["claims-desk", name]})
-    except Exception:
+    except Exception as e:
+        LAST["error"] = (type(e).__name__ + ": " + re.sub(r"sk-[A-Za-z0-9_-]+", "<key>", str(e)))[:300]
         return None
     text = msg.content if isinstance(msg.content, str) else " ".join(p.get("text", "") for p in msg.content if isinstance(p, dict))
     text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
     if not text:
+        LAST["error"] = "empty reply"
         return None
+    LAST["error"] = None
     model = (getattr(msg, "response_metadata", None) or {}).get("model_name") or specs()[0][1]
     LAST.update(model=model, cached=False)
     memory.put(ck, json.dumps({"text": text, "model": model}), memory.TTL_CACHE)
