@@ -15,7 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 import base64
-import desk, llm, media, memory, store, vector
+import dashboard, desk, llm, media, memory, store, vector
 
 app = FastAPI(title="LaneSure claims desk assistant")
 
@@ -52,6 +52,8 @@ async def ask(request: Request):
     except Exception as e:  # never fail the caller; say what happened without guessing an answer
         r = dict(shape("Something went wrong while answering this, so I have no answer to give."), trace=[["Error", type(e).__name__]])
     r["ms"] = int((time.time() - t) * 1000)
+    u = body.get("user")
+    dashboard.log(r, u.get("role") if isinstance(u, dict) else None)
     return r
 
 
@@ -97,9 +99,19 @@ def home():
     return FileResponse(os.path.join(HERE, "static", "chat.html"))
 
 
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8000)))
+@app.get("/dashboard")
+def dashboard_page():
+    return FileResponse(os.path.join(HERE, "static", "dashboard.html"))
+
+
+@app.get("/api/dashboard")
+def dashboard_data(role: str = "claims_executive"):
+    return dashboard.data(role if role in ("claims_executive", "claims_manager") else "claims_executive")
+
+
+@app.get("/api/guardrails")
+def guardrail_checks():
+    return dashboard.guardrails()
 
 
 @app.get("/api/llm-check")
@@ -120,3 +132,8 @@ def llm_check(model: str = ""):
             return {"model": model, "error": (type(e).__name__ + ": " + str(e))[:160]}
     out = llm._run("check", "Reply with the single word OK.", "Say OK. (" + str(int(time.time())) + ")", 300)
     return {"on": True, "reply": (out or "")[:40], "model": llm.LAST.get("model"), "error": llm.LAST.get("error")}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8000)))

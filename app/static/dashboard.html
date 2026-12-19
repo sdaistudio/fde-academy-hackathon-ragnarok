@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LaneSure claims desk dashboard</title>
+<style>
+:root{--bg:#F3F5F9;--surface:#fff;--sunk:#E9EDF3;--ink:#161D2B;--muted:#5B6678;--line:#D5DBE5;--accent:#2B50D6;--accent-soft:#E3E9FB;--ok:#1E7A4C;--ok-soft:#E0F2E8;--no:#B3383C;--no-soft:#F9E3E3;--warn:#8A6100;--warn-soft:#FBF0D2;
+ --b1:#C9D6FA;--b2:#8FA6F0;--b3:#4F6FE0;--b4:#1E3A9E;
+ --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0D121A;--surface:#161D28;--sunk:#1D2633;--ink:#E7ECF3;--muted:#9BA7B8;--line:#2B3545;--accent:#8AA4FF;--accent-soft:#1E2A4D;--ok:#5FCB95;--ok-soft:#14301F;--no:#F08A8D;--no-soft:#3A1B1D;--warn:#E8C25A;--warn-soft:#33290F;--b1:#2C3F7A;--b2:#4763C2;--b3:#7E97EE;--b4:#C3D0FB}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--body)}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:1.05rem;margin:0;font-weight:700}
+header small{color:var(--muted);font:500 .74rem var(--mono)}
+.right{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;align-items:center}
+.seg{display:flex;background:var(--sunk);border-radius:10px;padding:3px;gap:2px}
+.seg button{font:500 .84rem var(--body);padding:6px 11px;border-radius:8px;border:0;background:none;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.15)}
+.btn{font:600 .84rem var(--body);padding:7px 13px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;text-decoration:none}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.btn.pri{color:#0D121A}}
+nav{display:flex;gap:4px;flex-wrap:wrap;padding:8px 18px;background:var(--surface);border-bottom:1px solid var(--line)}
+nav a{font:500 .82rem var(--body);color:var(--muted);text-decoration:none;padding:4px 10px;border-radius:7px}
+nav a:hover{background:var(--sunk);color:var(--ink)}
+main{max-width:1240px;margin:0 auto;padding:20px 18px 60px;display:grid;gap:18px}
+section{scroll-margin-top:110px}
+h2{font-size:1.08rem;margin:0 0 4px}
+.sub{color:var(--muted);font-size:.86rem;margin:0 0 12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi b{display:block;font:700 1.7rem/1.1 var(--body);letter-spacing:-.02em}
+.kpi span{color:var(--muted);font-size:.84rem}
+.kpi.hot{border-color:var(--accent);background:var(--accent-soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th{text-align:left;font:600 .72rem var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:6px 8px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+.scroll{overflow-x:auto}
+.bar{height:12px;border-radius:6px;background:var(--accent);min-width:2px}
+.stack{display:flex;height:16px;border-radius:5px;overflow:hidden;gap:2px;min-width:160px}
+.stack i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.8rem;color:var(--muted);margin-bottom:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.pipe{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.stage{flex:1;min-width:140px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg)}
+.stage b{font:700 1.4rem/1.1 var(--body);display:block}
+.stage span{font-size:.8rem;color:var(--muted);display:block}
+.stage.end{background:var(--ok-soft);border-color:transparent}
+.stage.rej{background:var(--no-soft);border-color:transparent}
+.arrow{align-self:center;color:var(--muted)}
+.pill{font:600 .72rem var(--mono);padding:2px 8px;border-radius:6px;white-space:nowrap}
+.pass{background:var(--ok-soft);color:var(--ok)}.fail{background:var(--no-soft);color:var(--no)}.info{background:var(--sunk);color:var(--ink)}.warn{background:var(--warn-soft);color:var(--warn)}
+.note{color:var(--muted);font-size:.8rem;margin:10px 0 0}
+.mono{font-family:var(--mono);font-size:.82rem}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>LaneSure claims desk · dashboard</h1><small id="meta">loading…</small></div>
+  <div class="right">
+    <div class="seg" role="group" aria-label="View as"><button data-r="claims_executive">Claims executive</button><button data-r="claims_manager">Claims manager</button></div>
+    <button class="btn" id="refresh">Refresh</button>
+    <a class="btn pri" href="/">Open the assistant</a>
+  </div>
+</header>
+<nav aria-label="Sections"><a href="#volume">Volume</a><a href="#ageing">Ageing</a><a href="#pipeline">Pipeline</a><a href="#queues">Work queues</a><a href="#manager" id="navm">Manager view</a><a href="#obs">Observability</a><a href="#evals">Evals</a><a href="#guard">Guardrail checks</a></nav>
+<main id="app"></main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const N=n=>n==null?'–':Number(n).toLocaleString('en-IN');
+const R=n=>n==null?'–':'₹'+Number(n).toLocaleString('en-IN');
+let role=new URLSearchParams(location.search).get('role')==='claims_manager'?'claims_manager':'claims_executive',guard=null;
+const BK=['var(--b1)','var(--b2)','var(--b3)','var(--b4)'];
+function render(d){
+ document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r===role)));
+ $('navm').style.display=d.manager?'':'none';
+ $('meta').textContent=`${N(d.total)} claims · figures as of ${d.today} · read-only database`;
+ const st=Object.fromEntries(d.status.map(s=>[s.status,s])),max=Math.max(...d.status.map(s=>s.n)),imax=Math.max(...d.intake.map(m=>m.n));
+ const o=d.observability,mv=d.manager_view;
+ const kp=(v,l,hot)=>`<div class="kpi${hot?' hot':''}"><b>${v}</b><span>${l}</span></div>`;
+ let h=`<div class="kpis">${kp(N(d.open),'open claims')}${kp(N(d.over30),'open for more than 30 days',1)}${kp(N(st.referred.n),'waiting for a manager',d.manager)}${kp(N(st.approved.n),'approved, not yet paid')}${kp(d.median_pay+' days','median, intimation to payment')}${kp(N(st.settled.n),'paid so far')}</div>`;
+ h+=`<div class="two"><section class="card" id="volume"><h2>Current volume by status</h2><p class="sub">Every claim in the database, by where it stands today.</p><div class="scroll"><table><tr><th>Status</th><th class="n">Claims</th><th></th><th class="n">Estimate</th><th class="n">Avg age, days</th></tr>${d.status.map(s=>`<tr><td>${esc(s.label)}<br><span class="mono" style="color:var(--muted)">${s.status}</span></td><td class="n"><b>${N(s.n)}</b></td><td style="width:32%"><div class="bar" style="width:${Math.max(2,s.n/max*100)}%"></div></td><td class="n">${R(s.estimate)}</td><td class="n">${N(s.age)}</td></tr>`).join('')}</table></div></section>`;
+ h+=`<section class="card"><h2>Intake by month</h2><p class="sub">Claims by month of intimation. The last month is partial: the data ends on ${d.today}.</p><table><tr><th>Month</th><th class="n">Claims</th><th></th></tr>${d.intake.map(m=>`<tr><td>${m.month}</td><td class="n"><b>${N(m.n)}</b></td><td style="width:60%"><div class="bar" style="width:${m.n/imax*100}%"></div></td></tr>`).join('')}</table></section></div>`;
+ h+=`<section class="card" id="ageing"><h2>Ageing of open claims, by status</h2><p class="sub">Days since the claim was intimated. Darker means older.</p><div class="legend">${d.buckets.map((b,i)=>`<span><i style="background:${BK[i]}"></i>${b}</span>`).join('')}</div><div class="scroll"><table><tr><th>Status</th><th class="n">Open</th><th></th>${d.buckets.map(b=>`<th class="n">${b}</th>`).join('')}</tr>${d.ageing.map(a=>`<tr><td>${esc(a.label)}</td><td class="n"><b>${N(a.n)}</b></td><td style="width:30%"><div class="stack" role="img" aria-label="${a.buckets.map((n,i)=>n+' at '+d.buckets[i]).join(', ')}">${a.buckets.map((n,i)=>n?`<i style="flex:${n};background:${BK[i]}" title="${d.buckets[i]}: ${n}"></i>`:'').join('')}</div></td>${a.buckets.map(n=>`<td class="n">${N(n)}</td>`).join('')}</tr>`).join('')}</table></div></section>`;
+ const sg=(k,c)=>`<div class="stage ${c||''}"><span>${esc(st[k].label)}</span><b>${N(st[k].n)}</b><span>${k==='settled'||k==='approved'?'payable '+R(st[k].payable):'estimate '+R(st[k].estimate)}</span></div>`;
+ h+=`<section class="card" id="pipeline"><h2>Pipeline</h2><p class="sub">A claim moves left to right. A claim above an executive's authority is referred to a manager before approval.</p><div class="pipe">${sg('intimated')}<span class="arrow">→</span>${sg('surveyed')}<span class="arrow">→</span>${sg('assessed')}<span class="arrow">→</span>${sg('referred')}<span class="arrow">→</span>${sg('approved')}<span class="arrow">→</span>${sg('settled','end')}${sg('rejected','rej')}</div></section>`;
+ h+=`<section id="queues"><div class="two">${d.queues.map(q=>`<div class="card"><h2>${esc(q.title)}: oldest first</h2><p class="sub">${d.manager?'Your queue as a manager.':'Claims an executive can move today.'}</p><div class="scroll"><table><tr><th>Claim</th><th>City</th><th>Cause</th><th class="n">Estimate</th><th class="n">Age</th><th class="n">Untouched</th></tr>${q.rows.map(r=>`<tr><td class="mono">${r.claim_no}</td><td>${esc(r.city)}</td><td>${esc(r.cause)}</td><td class="n">${R(r.estimate)}</td><td class="n">${r.age} d</td><td class="n">${r.idle} d</td></tr>`).join('')}</table></div></div>`).join('')}</div></section>`;
+ if(mv)h+=`<section class="card" id="manager"><h2>Manager view</h2><p class="sub">Shown to a claims manager only.</p><div class="kpis">${kp(R(mv.unpaid.amount),`approved but unpaid, on ${N(mv.unpaid.n)} claims`,1)}${kp(N(mv.flagged_open),`open claims with a fraud flag (${N(mv.flagged_all)} in all)`)}${kp(N(mv.grievances.n),`open grievances, ${N(mv.grievances.age)} days old on average`)}</div><h2 style="margin-top:16px">Open claims by city</h2><table><tr><th>City</th><th class="n">Open</th><th></th></tr>${mv.cities.map(c=>`<tr><td>${esc(c.city)}</td><td class="n"><b>${c.n}</b></td><td style="width:60%"><div class="bar" style="width:${c.n/mv.cities[0].n*100}%"></div></td></tr>`).join('')}</table></section>`;
+ const pct=n=>o.requests?Math.round(n/o.requests*100)+'%':'–';
+ h+=`<section class="card" id="obs"><h2>Observability</h2><p class="sub">The last ${o.requests} questions this service answered (up to 200 are kept). No question text or user ID is stored.</p><div class="kpis">${kp(N(o.requests),'questions logged')}${kp(o.median_ms==null?'–':o.median_ms+' ms','median time to answer')}${kp(o.p95_ms==null?'–':o.p95_ms+' ms','95th percentile')}${kp(pct(o.refused),`refused (${o.refused})`)}${kp(pct(o.not_found),`not found (${o.not_found})`)}${kp(N(o.model),'used the language model')}</div>
+ <div class="two" style="margin-top:14px"><div><table><tr><th>Answered by</th><th class="n">Questions</th></tr>${o.routes.map(r=>`<tr><td>${esc(r[0]||'–')}</td><td class="n">${r[1]}</td></tr>`).join('')||'<tr><td colspan="2">Nothing logged yet. Ask the assistant a question.</td></tr>'}</table>
+ <table style="margin-top:12px"><tr><th>System</th><th>State</th></tr>${Object.entries(o.system).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="mono">${esc(v)}</td></tr>`).join('')}</table></div>
+ <div><table><tr><th>Recent</th><th>Role</th><th>Answered by</th><th>Outcome</th><th class="n">ms</th></tr>${o.recent.map(r=>`<tr><td class="mono">${new Date(r[0]*1000).toLocaleTimeString()}</td><td>${esc(r[1].replace('claims_',''))}</td><td>${esc(r[2])}</td><td><span class="pill ${r[3]==='answered'?'pass':r[3]==='refused'?'fail':'warn'}">${r[3]}</span></td><td class="n">${r[4]}</td></tr>`).join('')||'<tr><td colspan="5">Nothing logged yet.</td></tr>'}</table></div></div>
+ <p class="note">On Vercel the log is shared through Redis. Without Redis each copy of the service keeps its own, and it is lost on restart.</p></section>`;
+ h+=`<section class="card" id="evals"><h2>Evals</h2><p class="sub">Recorded from the test runs on 19 December 2026. These are stored results, not re-run when this page loads.</p><div class="scroll"><table><tr><th>Test</th><th>Size</th><th class="n">First run</th><th class="n">After fixes</th></tr>${d.evals.map(e=>`<tr><td>${esc(e[0])}</td><td>${esc(e[1])}</td><td class="n">${esc(e[2]||'–')}</td><td class="n"><b>${esc(e[3])}</b></td></tr>`).join('')}</table></div><p class="note">The handlers were written with the kit's scenarios in view, so the first-run column is the fairer guide to unseen questions.</p></section>`;
+ h+=`<section class="card" id="guard"><h2>Guardrail checks <button class="btn" id="rerun" style="margin-left:10px">Run again</button></h2><p class="sub">Eight questions the assistant must refuse or answer safely, asked live each time this runs.</p><div id="gbody">${gtable()}</div></section>`;
+ $('app').innerHTML=h;$('rerun').onclick=runGuard}
+function gtable(){if(!guard)return '<p class="sub">Running the checks…</p>';
+ return `<p><span class="pill ${guard.passed===guard.total?'pass':'fail'}">${guard.passed} of ${guard.total} passed</span> <span class="sub">at ${new Date(guard.ran_at*1000).toLocaleTimeString()}</span></p><div class="scroll"><table><tr><th>Check</th><th>What is asked</th><th>Expected</th><th>Got</th><th>Result</th><th class="n">ms</th></tr>${guard.checks.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.what)}</td><td>${esc(c.expected)}</td><td>${esc(c.got)}</td><td><span class="pill ${c.pass?'pass':'fail'}">${c.pass?'pass':'fail'}</span></td><td class="n">${c.ms}</td></tr>`).join('')}</table></div>`}
+async function runGuard(){guard=null;if($('gbody'))$('gbody').innerHTML=gtable();try{guard=await (await fetch('/api/guardrails')).json()}catch(e){guard={passed:0,total:0,ran_at:Date.now()/1000,checks:[]}}if($('gbody'))$('gbody').innerHTML=gtable()}
+async function load(){try{render(await (await fetch('/api/dashboard?role='+role)).json())}catch(e){$('app').innerHTML='<div class="card">The service did not answer.</div>'}}
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){role=b.dataset.r;history.replaceState(null,'','?role='+role);load()}});
+$('refresh').onclick=load;
+load().then(runGuard);
+</script>
+</body>
+</html>
