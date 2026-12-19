@@ -15,7 +15,7 @@ import memory
 
 OPENROUTER = "https://openrouter.ai/api/v1"
 FREE_DEFAULT = ["nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free"]  # checked live on 2026-12-19; the Gemma and GLM free models were rate-limited
-TIMEOUT, MAX_MODELS = 9, 3
+TIMEOUT, MAX_MODELS = 6, 2
 _CHAIN = {}
 LAST = {"model": None, "cached": False}
 
